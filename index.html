@@ -1589,6 +1589,28 @@
     .beat-grid.sixteen .step-box { height: 19px !important; font-size: 9.5px !important; }
     .beat-grid.sixteen .step-label { font-size: 7px !important; }
   }
+  /* 8th-note 2-bar patterns (2 rows x 8 steps) */
+  .beat-grid.two-bar-8 {
+    grid-template-columns: repeat(8, 1fr);
+    row-gap: 5px;
+    column-gap: 4px;
+  }
+  .beat-grid.two-bar-8 .step-box {
+    height: 24px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+  .beat-grid.two-bar-8 .step-label {
+    font-size: 8.5px;
+  }
+  .beat-grid.two-bar-8 .step.bar-dim {
+    opacity: 0.5;
+  }
+  @media (orientation: landscape) and (max-height: 580px) {
+    .beat-grid.two-bar-8 { row-gap: 3px; column-gap: 2px; }
+    .beat-grid.two-bar-8 .step-box { height: 19px; font-size: 9.5px; }
+    .beat-grid.two-bar-8 .step-label { font-size: 7px; }
+  }
   /* 3-way segmented control: 8小節 | ∞ | 実機 */
   .seg-group {
     display: inline-flex;
@@ -3140,36 +3162,43 @@
       : isTrip
       ? ['1', '·', 'a', '2', '·', 'a', '3', '·', 'a', '4', '·', 'a']
       : ['1', '&', '2', '&', '3', '&', '4', '&'];
-    const targets = getTargetsForBar(activeBar);
+    const isTwoBar8 = !!(m.isTwoBar && spb === 8);
     beatGrid.classList.toggle('trip', isTrip);
     beatGrid.classList.toggle('sixteen', is16);
+    beatGrid.classList.toggle('two-bar-8', isTwoBar8);
     beatGrid.innerHTML = '';
-    for (let i = 0; i < spb; i++) {
-      const step = document.createElement('div');
-      step.className = 'step';
-      const box = document.createElement('div');
-      const isTarget = targets.includes(i);
-      const isUp = isTrip ? (i % 3 === 2) : (i % 2 === 1);
-      const isShuffleMid = isTrip && (i % 3 === 1);
+    const barsToRender = isTwoBar8 ? [1, 2] : [activeBar];
+    const activeRow = (activeBar % 2 === 0) ? 2 : 1;
+    for (const b of barsToRender) {
+      const targets = getTargetsForBar(b);
+      const dimRow = isTwoBar8 && (isPlaying || isDemo) && (b !== activeRow);
+      for (let i = 0; i < spb; i++) {
+        const step = document.createElement('div');
+        step.className = 'step' + (dimRow ? ' bar-dim' : '');
+        const box = document.createElement('div');
+        const isTarget = targets.includes(i);
+        const isUp = isTrip ? (i % 3 === 2) : (i % 2 === 1);
+        const isShuffleMid = isTrip && (i % 3 === 1);
 
-      if (isTarget) {
-        box.className = 'step-box target' + (isUp ? ' up-hit' : '');
-        box.textContent = isUp ? '↑' : '↓';
-      } else if (isShuffleMid) {
-        box.className = 'step-box';
-        box.textContent = '·';
-      } else {
-        box.className = 'step-box air-stroke';
-        box.textContent = isUp ? '(↑)' : '(↓)';
+        if (isTarget) {
+          box.className = 'step-box target' + (isUp ? ' up-hit' : '');
+          box.textContent = isUp ? '↑' : '↓';
+        } else if (isShuffleMid) {
+          box.className = 'step-box';
+          box.textContent = '·';
+        } else {
+          box.className = 'step-box air-stroke';
+          box.textContent = isUp ? '(↑)' : '(↓)';
+        }
+
+        const lbl = document.createElement('div');
+        const isOff = isTrip ? (i % 3 !== 0) : (i % 2 === 1);
+        lbl.className = 'step-label' + (isOff ? ' off' : '');
+        lbl.textContent = labels[i];
+        step.appendChild(box);
+        step.appendChild(lbl);
+        beatGrid.appendChild(step);
       }
-
-      const lbl = document.createElement('div');
-      const isOff = isTrip ? (i % 3 !== 0) : (i % 2 === 1);
-      lbl.className = 'step-label' + (isOff ? ' off' : '');
-      lbl.textContent = labels[i];
-      step.appendChild(box);
-      step.appendChild(lbl);
-      beatGrid.appendChild(step);
     }
     currentChordObj = m.chords[0];
     chordText.textContent = currentChordObj.name;
@@ -3188,7 +3217,24 @@
     updateBestDisplay();
   }
 
-  function highlightStep(stepInBar) {
+  function highlightStep(stepInBar, barNum = null) {
+    const m = MODES[mode];
+    const isTwoBar8 = !!(m && m.isTwoBar && (m.steps || 8) === 8);
+    if (isTwoBar8) {
+      const rowOffset = (barNum && barNum % 2 === 0) ? 8 : 0;
+      const targetIdx = stepInBar >= 0 ? stepInBar + rowOffset : -1;
+      const steps = beatGrid.querySelectorAll('.step');
+      steps.forEach((st, idx) => {
+        const b = st.querySelector('.step-box');
+        if (b) b.classList.toggle('now', idx === targetIdx);
+        if (stepInBar < 0 || !barNum) {
+          st.classList.remove('bar-dim');
+        } else {
+          st.classList.toggle('bar-dim', rowOffset === 0 ? idx >= 8 : idx < 8);
+        }
+      });
+      return;
+    }
     beatGrid.querySelectorAll('.step-box').forEach((b, idx) => {
       b.classList.toggle('now', idx === stepInBar);
     });
@@ -3225,7 +3271,7 @@
   }
 
   function getStringY(idx) {
-    const top = 36;
+    const top = 50;
     const bottom = canvasH - 34;
     const span = Math.max(60, bottom - top);
     return top + (span / (NUM_STRINGS - 1)) * idx;
@@ -4447,7 +4493,7 @@
         currentChordObj = chord;
         chordText.textContent = chord.name;
       }
-      highlightStep(stepInBar);
+      highlightStep(stepInBar, barNum);
     }, delayMs);
   }
 
@@ -5028,7 +5074,7 @@
         currentChordObj = chord;
         chordText.textContent = chord.name;
       }
-      highlightStep(stepInBar);
+      highlightStep(stepInBar, barNum);
       const isShuffleMid = isTrip && (stepInBar % 3 === 1);
       if (isTarget) {
         triggerGuitarStrum(true, chord, dir, demoVel);
