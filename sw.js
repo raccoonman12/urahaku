@@ -1,4 +1,4 @@
-const CACHE_NAME = 'urahaku-guitar-v13';
+const CACHE_NAME = 'urahaku-guitar-v14';
 const ASSETS = [
   './',
   './index.html',
